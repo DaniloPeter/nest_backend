@@ -3,14 +3,15 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { User } from './entities/user.entity.js';
-import { Prisma } from '../generated/prisma/client.js';
 
 @Injectable()
 export class UserService {
   constructor(private readonly prismaService: PrismaService) {}
 
   async user(id: number): Promise<User> {
-    const user = await this.prismaService.user.findUnique({ where: { id } });
+    const user = await this.prismaService.db.orm.public.User.whereUnique({
+      id,
+    }).first();
 
     if (!user) {
       throw new NotFoundException(`Пользователь с id ${id} не найден`);
@@ -20,11 +21,7 @@ export class UserService {
   }
 
   async users() {
-    return this.prismaService.user.findMany({
-      orderBy: {
-        createdAt: 'asc',
-      },
-    });
+    return this.prismaService.db.orm.public.User.all();
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -33,14 +30,12 @@ export class UserService {
     //create hash
     const passwordHash = password;
 
-    const user = await this.prismaService.user.create({
-      data: {
-        login,
-        email,
-        passwordHash,
-        age,
-        description,
-      },
+    const user = await this.prismaService.db.orm.public.User.create({
+      login,
+      email,
+      passwordHash,
+      age,
+      description,
     });
 
     return user;
@@ -49,18 +44,16 @@ export class UserService {
   async update(id: number, updateUserDto: UpdateUserDto): Promise<Boolean> {
     const user = await this.user(id);
 
-    await this.prismaService.user.update({
-      where: { id },
-      data: { ...updateUserDto },
+    await this.prismaService.db.orm.public.User.where({ id }).updateFirst({
+      ...updateUserDto,
     });
-
     return true;
   }
 
   async remove(id: number): Promise<Boolean> {
     const user = await this.user(id);
 
-    await this.prismaService.user.delete({ where: { id } });
+    await this.prismaService.db.orm.public.User.where({ id }).deleteFirst();
     return true;
   }
 }
